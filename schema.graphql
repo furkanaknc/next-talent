@@ -1,0 +1,247 @@
+## Enums
+
+## User roles
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+## Template types
+enum TemplateType {
+  ONBOARDING
+  OFFBOARDING
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+## Represents a company. All users and templates are linked here.
+type Company {
+  id: ID!
+  name: String!
+  domain: String
+  isActive: Boolean!
+  createdAt: DateTime!
+}
+
+## Represents a user who can log in to the system
+type User {
+  id: ID!
+  email: String!
+  firstName: String!
+  lastName: String!
+  role: Role!
+  companyId: ID!
+  isActive: Boolean!
+  createdAt: DateTime!
+}
+
+type Employee {
+  id: ID!
+  user: User!
+  employeeId: String
+  department: String
+  position: String
+  startDate: Date
+  endDate: Date
+  status: String!
+  manager: User
+  createdAt: DateTime!
+}
+
+type Template {
+  id: ID!
+  companyId: ID!
+  name: String!
+  type: TemplateType!
+  department: String
+  isActive: Boolean!
+  createdBy: ID!
+  createdAt: DateTime!
+  tasks: [TemplateTask!]!
+}
+
+type TemplateTask {
+  id: ID!
+  templateId: ID!
+  name: String!
+  description: String
+  assigneeRole: String
+  relativeDueDays: Int!
+  isMandatory: Boolean!
+  orderIndex: Int!
+  createdAt: DateTime!
+}
+
+## Real tasks created from a template
+type Task {
+  id: ID!
+  employeeId: ID!
+  templateTaskId: ID
+  name: String!
+  description: String
+  assignee: User
+  dueDate: Date!
+  status: TaskStatus!
+  completedAt: DateTime
+  completedBy: User
+  notes: String
+  createdAt: DateTime!
+}
+
+type TaskEdge {
+  cursor: String!
+  node: Task!
+}
+
+type TaskConnection {
+  edges: [TaskEdge!]!
+  pageInfo: PageInfo!
+}
+
+## Queries
+type Query {
+  me: User!
+  company(id: ID!): Company
+  users(
+    companyId: ID!
+    role: Role
+    search: String
+    first: Int = 20
+    after: String
+  ): [User!]!
+  employees(
+    companyId: ID!
+    department: String
+    status: String
+    first: Int = 20
+    after: String
+  ): [Employee!]!
+  templates(
+    companyId: ID!
+    type: TemplateType
+    isActive: Boolean = true
+  ): [Template!]!
+  template(id: ID!): Template
+  templateTasks(templateId: ID!): [TemplateTask!]!
+  tasksByAssignee(
+    assigneeId: ID!
+    status: TaskStatus
+    first: Int = 50
+    after: String
+  ): TaskConnection!
+  tasksByEmployee(
+    employeeId: ID!
+    status: TaskStatus
+    first: Int = 50
+    after: String
+  ): TaskConnection!
+  dashboard(companyId: ID!, windowDays: Int = 14): [Employee!]!
+}
+
+## Inputs
+input CreateTemplateInput {
+  companyId: ID!
+  name: String!
+  type: TemplateType!
+  department: String
+}
+
+input AddTemplateTaskInput {
+  templateId: ID!
+  name: String!
+  description: String
+  assigneeRole: String
+  relativeDueDays: Int!
+  isMandatory: Boolean = true
+  orderIndex: Int = 0
+}
+
+input UpdateTemplateTaskInput {
+  id: ID!
+  name: String
+  description: String
+  assigneeRole: String
+  relativeDueDays: Int
+  isMandatory: Boolean
+  orderIndex: Int
+}
+
+input ApplyTemplateInput {
+  employeeId: ID!
+  templateId: ID!
+  startDate: Date!
+  idempotencyKey: String
+}
+
+input CreateEmployeeInput {
+  userId: ID!
+  department: String
+  position: String
+  startDate: Date!
+  managerId: ID
+}
+
+input UpdateTaskStatusInput {
+  taskId: ID!
+  status: TaskStatus!
+  notes: String
+}
+
+input CompleteTaskInput {
+  taskId: ID!
+  notes: String
+}
+
+input ReassignTaskInput {
+  taskId: ID!
+  assigneeId: ID!
+}
+
+input GenerateProfileUploadInput {
+  employeeId: ID!
+  contentType: String!
+  fileName: String!
+}
+
+## Auxiliary type
+type PresignedUrl {
+  url: String!
+  expiresAt: DateTime!
+}
+
+## Mutations
+type Mutation {
+  createEmployee(input: CreateEmployeeInput!): Employee!
+
+  createTemplate(input: CreateTemplateInput!): Template!
+
+  # Adds a task to a template
+  addTemplateTask(input: AddTemplateTaskInput!): TemplateTask!
+
+  updateTemplateTask(input: UpdateTemplateTaskInput!): TemplateTask!
+
+  deleteTemplateTask(id: ID!): Boolean!
+
+  # Applies a template to an employee and generates tasks in bulk
+  applyTemplate(input: ApplyTemplateInput!): [Task!]!
+
+  # Updates the status of a task
+  updateTaskStatus(input: UpdateTaskStatusInput!): Task!
+
+  completeTask(input: CompleteTaskInput!): Task!
+
+  reassignTask(input: ReassignTaskInput!): Task!
+
+  generateProfileUploadUrl(input: GenerateProfileUploadInput!): PresignedUrl!
+}
+
+## Subscriptions (for real-time UI)
+type Subscription {
+  taskUpdated(employeeId: ID, assigneeId: ID): Task!
+  taskOverdue(companyId: ID!): Task!
+}
